@@ -82,21 +82,12 @@ class WebsocketPolicyServer:
 
         await websocket.send(packer.pack(self._metadata))
 
-        # openpi's server_timing. One handler call serves one connection, so this is per connection.
-        prev_total_ms: float | None = None
         while True:
             try:
-                cycle_started = time.monotonic()
                 msg = msgpack_numpy.unpackb(await websocket.recv())
                 self._last_active = time.time()  # 每次收到消息刷新活跃时间
-                route_started = time.monotonic()
                 ret = self._route_message(msg)  # route message
-                server_timing = {"infer_ms": (time.monotonic() - route_started) * 1000}
-                if prev_total_ms is not None:
-                    server_timing["prev_total_ms"] = prev_total_ms
-                ret["server_timing"] = server_timing
                 await websocket.send(packer.pack(ret))
-                prev_total_ms = (time.monotonic() - cycle_started) * 1000
             except websockets.ConnectionClosed:
                 logging.info(f"Connection from {websocket.remote_address} closed")
                 break
@@ -145,9 +136,7 @@ class WebsocketPolicyServer:
                 # Otherwise (robot client sends observations as a flat dict), wrap it.
                 if "examples" not in payload:
                     payload = {"examples": [payload]}
-                policy_started = time.monotonic()
                 output_dict = self._policy.predict_action(**payload)
-                policy_ms = (time.monotonic() - policy_started) * 1000
 
             except Exception as e:
                 logging.exception("Policy inference error (request_id=%s)", req_id)
@@ -163,16 +152,13 @@ class WebsocketPolicyServer:
                         # "traceback": traceback.format_exc(),
                     },
                 }
-            reply = {
+            return {
                 "status": "ok",
                 "ok": True,
                 "type": "inference_result",
                 "request_id": req_id,
                 **output_dict,  # spreads e.g. "actions": array at the top level
             }
-            # openpi's field: time in the policy call. A self-timing policy keeps its own block.
-            reply.setdefault("policy_timing", {"infer_ms": policy_ms})
-            return reply
 
         # reset --> clear smoothing state between episodes
         elif mtype == "reset":

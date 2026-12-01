@@ -290,28 +290,11 @@ accepted and ignored if the client still sends it.
 ```python
 {
     "actions": np.ndarray((50, 14), dtype=np.float32),
-    "policy_timing": {"infer_ms": float},
-    "server_timing": {"infer_ms": float, "prev_total_ms": float},
 }
 ```
 
 The WebSocket envelope also contains `status`, `ok`, `type`, and
 `request_id`. Send `{"type": "reset"}` between episodes.
-
-### Timing
-
-Replies carry the same timing fields as openpi and trossen-webapp's inference
-server, in milliseconds:
-
-| Field                         | In                                           | Window                                                                                                                                                                                                                      |
-| ----------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `policy_timing.infer_ms`      | Successful inference replies                 | The policy's `predict_action` call: image and state adaptation, the model, unnormalising and the action print. With `--debug_dir` it also includes writing the debug files, so do not compare timings across the two modes. |
-| `server_timing.infer_ms`      | Every msgpack reply (also ping/reset/error)  | Handling one decoded message, up to the built reply. Decoding the request and sending the reply are not included.                                                                                                           |
-| `server_timing.prev_total_ms` | Every reply except the first on a connection | The previous request's full cycle: from when the server started waiting for it until its reply was sent. It includes the time the client took to send that request, so it is not pure server time.                          |
-
-The client's round trip minus `server_timing.infer_ms` is the time spent on the
-network and in (de)serialising. The connection metadata frame and the
-plain-text traceback frame carry no timing.
 
 ## Image resizing
 
