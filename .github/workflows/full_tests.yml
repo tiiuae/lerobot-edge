@@ -87,6 +87,10 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install lerobot with all extras
+        # CMake 4 (ubuntu-latest = 26.04) rejects cmake_minimum_required < 3.5, which egl-probe's
+        # sdist (via robomimic) still declares; this env var is CMake's own escape hatch for that.
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
         run: uv sync --locked --extra all # TODO(Steven): Make flash-attn optional
 
       - name: Login to Hugging Face
