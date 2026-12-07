@@ -25,12 +25,14 @@ jobs:
     permissions:
       contents: read
       pull-requests: write # coverage comment on the PR
+    # setup-uv v3 has no python-version input; uv reads UV_PYTHON instead. Without it uv uses the
+    # runner's python3, which is 3.14 on ubuntu-26.04 (locked numpy 2.2.6 then builds from source).
+    env:
+      UV_PYTHON: "3.12"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39  # v3.2.4
-        with:
-          python-version: "3.12"
       - name: standard configs present
         run: test -f .dev-standard/ruff.toml || { echo "::error::run install.sh from tiiuae/dev-standard first"; exit 1; }
       # No dependency groups: ruff and mypy come from the dev extra, pytest and pytest-cov from the test extra;
